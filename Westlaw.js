@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-09-17 00:01:38"
+	"lastUpdated": "2026-12-19 21:09:32"
 }
 
 
@@ -275,6 +275,10 @@ function doWeb(doc, url) {
 	let profile = wlGetDocumentProfile(doc, url);
 	if (!profile) {
 		throw new Error("Unsupported Westlaw page: no document metadata found");
+	}
+
+	if (profile.kind === "statute" || profile.kind === "regulation") {
+		doc = wlVisibleCodeDocument(doc);
 	}
 
 	let item = new Zotero.Item(profile.itemType);
@@ -2453,6 +2457,37 @@ function wlGetSectionRoot(doc) {
 
 function wlGetCodeBody(doc) {
 	return doc.querySelector(".co_contentBlock.co_briefItState.co_body") || wlGetSectionRoot(doc);
+}
+
+// Westlaw can keep multiple versions of a provision in the same paragraph.
+// Read CSS on the live document before snapshot cleaning strips presentation.
+// The Westlaw MCP already supplies a filtered, detached document.
+function wlVisibleCodeDocument(doc) {
+	let view = doc.defaultView;
+	if (!view || typeof view.getComputedStyle !== "function") return doc;
+	let body = wlGetCodeBody(doc);
+	if (!body) throw new Error("No Westlaw code body to capture.");
+	let hidden = (node) => {
+		let style = view.getComputedStyle(node);
+		return style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse";
+	};
+	for (let node = body; node; node = node.parentElement) {
+		if (hidden(node)) throw new Error("Westlaw code body is hidden. Wait for the document to load.");
+	}
+
+	let elements = body.querySelectorAll("*");
+	let omitted = [];
+	for (let i = 0; i < elements.length; i++) {
+		if (hidden(elements[i])) omitted.push(i);
+	}
+	if (!omitted.length) return doc;
+
+	// The static NodeLists have the same document order, even after removals.
+	let copy = doc.cloneNode(true);
+	let copies = wlGetCodeBody(copy).querySelectorAll("*");
+	if (copies.length !== elements.length) throw new Error("Westlaw code changed during capture.");
+	for (let i of omitted) copies[i].remove();
+	return copy;
 }
 
 function wlGetTitle(doc, metadata) {
