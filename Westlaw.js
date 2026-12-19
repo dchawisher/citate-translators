@@ -9,7 +9,7 @@
 	"inRepository": true,
 	"translatorType": 4,
 	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-07-28 17:48:03"
+	"lastUpdated": "2026-09-17 00:01:38"
 }
 
 
@@ -40,30 +40,18 @@
 var govPattern = /\b(?:city|county|cty\.) of\b|^state\b|^United States$|^U\.S\.$/i;
 var trimPattern = /(^( )|( |,|Inc.|Co.|LLC|LLLP|LLP)$)/mgi;
 
-// Two-letter geographic initialisms (N.C., U.S., ...) are always safe to
-// compact. Other two-letter runs are usually personal initials and only
-// compact where a party name ends (see wlCompactInitialisms).
-var geographicInitialisms = ["D.C.", "N.C.", "N.D.", "N.H.", "N.J.", "N.M.", "N.Y.", "P.R.", "R.I.", "S.C.", "S.D.", "U.S.", "V.I."];
-
 // Compact all-caps initialisms in a case name by removing their periods
-// (N.C. Forest Products -> NC Forest Products, In re J.M. -> In re JM,
-// N.L.R.B. v. Jones -> NLRB v. Jones). Deliberately conservative:
-// - only runs of two or more single capital letters, each followed by a
+// (F.B.I. v. Jones -> FBI v. Jones, N.L.R.B. v. Jones -> NLRB v. Jones).
+// Deliberately conservative:
+// - only runs of three or more single capital letters, each followed by a
 //   period, qualify (never single middle initials like "John D. Smith"),
 //   and the run must not butt up against a letter or digit (N.C.App.);
-// - two-letter runs that are neither geographic nor at the end of a party
-//   name (end of caption, before " v.", or before punctuation) are kept:
-//   mid-name they are usually personal initials (R.J. Reynolds,
-//   E.I. du Pont, J.W. Hancock) that keep their periods.
+// - one- and two-letter runs (N.C., J.M., R.J., E.I., J.W.) keep their
+//   periods everywhere in the case name.
 function wlCompactInitialisms(name) {
 	if (!name) return "";
-	return name.replace(/(^|[\s(])((?:[A-Z]\.){2,})(?![A-Za-z0-9])/g, function (match, lead, run, offset, whole) {
-		let letters = run.replace(/\./g, "");
-		if (letters.length === 2 && !geographicInitialisms.includes(run)) {
-			let rest = whole.slice(offset + match.length);
-			if (rest && !/^ v\.|^[,;:)'’]/.test(rest)) return match;
-		}
-		return lead + letters;
+	return name.replace(/(^|[\s(])((?:[A-Z]\.){3,})(?![A-Za-z0-9])/g, function (match, lead, run) {
+		return lead + run.replace(/\./g, "");
 	});
 }
 
